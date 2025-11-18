@@ -1,0 +1,90 @@
+import tkinter as tk
+from tkinter import messagebox
+from tkcalendar import DateEntry   # type: ignore # Debes instalar tkcalendar:  pip install tkcalendar
+
+class Contacto:
+    def __init__(self, nombres, apellidos, fecha, direccion, telefono, correo):
+        self.nombres = nombres
+        self.apellidos = apellidos
+        self.fecha = fecha
+        self.direccion = direccion
+        self.telefono = telefono
+        self.correo = correo
+    
+    def __str__(self):
+        return f"{self.nombres} - {self.apellidos} - {self.fecha} - {self.direccion} - {self.telefono} - {self.correo}"
+
+
+class VentanaContacto:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Agenda de contactos")
+
+        # ------ Campos ------
+        tk.Label(root, text="Nombres:").grid(row=0, column=0)
+        self.campo_nombres = tk.Entry(root)
+        self.campo_nombres.grid(row=0, column=1)
+
+        tk.Label(root, text="Apellidos:").grid(row=1, column=0)
+        self.campo_apellidos = tk.Entry(root)
+        self.campo_apellidos.grid(row=1, column=1)
+
+        tk.Label(root, text="Fecha nacimiento:").grid(row=2, column=0)
+        self.campo_fecha = DateEntry(root, date_pattern='yyyy-mm-dd')
+        self.campo_fecha.grid(row=2, column=1)
+
+        tk.Label(root, text="Dirección:").grid(row=3, column=0)
+        self.campo_direccion = tk.Entry(root)
+        self.campo_direccion.grid(row=3, column=1)
+
+        tk.Label(root, text="Teléfono:").grid(row=4, column=0)
+        self.campo_telefono = tk.Entry(root)
+        self.campo_telefono.grid(row=4, column=1)
+
+        tk.Label(root, text="Correo:").grid(row=5, column=0)
+        self.campo_correo = tk.Entry(root)
+        self.campo_correo.grid(row=5, column=1)
+
+        # ------ Botón agregar ------
+        self.boton = tk.Button(root, text="Agregar", command=self.agregar_contacto)
+        self.boton.grid(row=6, column=0, columnspan=2, pady=10)
+
+        # ------ Lista inferior ------
+        tk.Label(root, text="Contactos añadidos:").grid(row=7, column=0, columnspan=2)
+        self.lista = tk.Listbox(root, width=80)
+        self.lista.grid(row=8, column=0, columnspan=2)
+
+        # Lista interna
+        self.contactos = []
+
+    def agregar_contacto(self):
+        nombres = self.campo_nombres.get().strip()
+        apellidos = self.campo_apellidos.get().strip()
+        fecha = self.campo_fecha.get()
+        direccion = self.campo_direccion.get().strip()
+        telefono = self.campo_telefono.get().strip()
+        correo = self.campo_correo.get().strip()
+
+        # Validación
+        if not (nombres and apellidos and direccion and telefono and correo):
+            messagebox.showerror("Error", "No se permiten campos vacíos")
+            return
+
+        contacto = Contacto(nombres, apellidos, fecha, direccion, telefono, correo)
+        self.contactos.append(contacto)
+
+        # Añadir a la lista visible
+        self.lista.insert(tk.END, str(contacto))
+
+        # Limpiar campos
+        self.campo_nombres.delete(0, tk.END)
+        self.campo_apellidos.delete(0, tk.END)
+        self.campo_direccion.delete(0, tk.END)
+        self.campo_telefono.delete(0, tk.END)
+        self.campo_correo.delete(0, tk.END)
+
+# ----------- Ejecutar la ventana -----------
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = VentanaContacto(root)
+    root.mainloop()
