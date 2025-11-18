@@ -1,0 +1,254 @@
+import tkinter as tk
+from tkinter import ttk, messagebox
+import datetime
+
+# --- 1. Lógica del Hotel (Modelo de Datos) ---
+
+class Habitacion:
+    """Clase para representar una habitación del hotel."""
+    def __init__(self, numero, precio):
+        self.numero = numero
+        self.precio = precio
+        self.disponible = True
+        self.huesped = None
+
+    def ocupar(self, nombre_huesped, fecha_ingreso):
+        """Marca la habitación como ocupada."""
+        if not self.disponible:
+            return False
+        
+        self.disponible = False
+        self.huesped = {
+            "nombre": nombre_huesped,
+            "fecha_ingreso": fecha_ingreso # Formato datetime.date
+        }
+        return True
+
+    def liberar(self, fecha_salida):
+        """Calcula el total a pagar y libera la habitación."""
+        if self.disponible:
+            return 0, 0 # Error, no estaba ocupada
+
+        # Calcular días de alojamiento
+        dias = (fecha_salida - self.huesped["fecha_ingreso"]).days
+        
+        if dias <= 0:
+            messagebox.showerror("Error de Fecha", "La fecha de salida debe ser posterior a la fecha de ingreso.")
+            return 0, 0
+
+        total_pago = dias * self.precio
+        
+        # Resetear estado
+        self.disponible = True
+        self.huesped = None
+        
+        return dias, total_pago
+
+class Hotel:
+    """Clase para gestionar el conjunto de habitaciones."""
+    def __init__(self):
+        # Primeras 5 habitaciones a $120000, las siguientes 5 a $160000
+        precios = [120000] * 5 + [160000] * 5
+        self.habitaciones = [Habitacion(i + 1, precios[i]) for i in range(10)]
+
+    def get_habitacion(self, numero):
+        """Obtiene un objeto Habitacion por su número."""
+        try:
+            # Los números de habitación son de 1 a 10, los índices de 0 a 9
+            return self.habitaciones[numero - 1]
+        except IndexError:
+            return None
+        
+# --- 2. Interfaz Gráfica (Vista/Controlador) ---
+
+class AppHotel(tk.Tk):
+    def __init__(self, hotel):
+        super().__init__()
+        self.title("Gestión de Hotel")
+        self.geometry("400x200")
+        self.hotel = hotel
+        
+        self.configurar_ventana_principal()
+
+    def configurar_ventana_principal(self):
+        """Configura los botones de la ventana principal."""
+        
+        # Configurar Grid para centrar
+        self.grid_rowconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+        self.grid_columnconfigure(0, weight=1)
+
+        # Botón para consultar y ocupar habitaciones
+        btn_consultar = ttk.Button(self, 
+            text="Consultar Habitaciones / Ingreso", 
+            command=self.abrir_consulta_ingreso
+        )
+        btn_consultar.grid(row=0, column=0, pady=10, padx=50, sticky="ew")
+
+        # Botón para la salida de huéspedes
+        btn_salida = ttk.Button(self, 
+            text="Salida de Huéspedes", 
+            command=self.abrir_salida_huesped
+        )
+        btn_salida.grid(row=1, column=0, pady=10, padx=50, sticky="ew")
+
+    def abrir_consulta_ingreso(self):
+        """Abre la ventana para consultar el estado y ocupar una habitación."""
+        VentanaConsultaIngreso(self, self.hotel)
+
+    def abrir_salida_huesped(self):
+        """Abre la ventana para registrar la salida de un huésped."""
+        VentanaSalidaHuesped(self, self.hotel)
+
+class VentanaConsultaIngreso(tk.Toplevel):
+    def __init__(self, master, hotel):
+        super().__init__(master)
+        self.title("Consulta e Ingreso")
+        self.hotel = hotel
+        self.transient(master) # Mantenerla encima de la principal
+        self.grab_set()        # Modal: Bloquea interacción con la principal
+        
+        # Marco para el listado de habitaciones (GridLayout)
+        frame_listado = ttk.LabelFrame(self, text="Estado de Habitaciones (Precio: H1-H5=$120K | H6-H10=$160K)")
+        frame_listado.pack(padx=10, pady=10, fill="x")
+        
+        # Usamos Grid para la cuadrícula de habitaciones (2 filas, 5 columnas)
+        for i in range(10):
+            hab = hotel.habitaciones[i]
+            estado = "Disponible" if hab.disponible else "Ocupada"
+            color = "blue" if hab.disponible else "red"
+            
+            # Sub-frame para cada habitación
+            hab_frame = ttk.Frame(frame_listado, borderwidth=1, relief="solid")
+            hab_frame.grid(row=i//5, column=i%5, padx=5, pady=5, sticky="nsew")
+            
+            ttk.Label(hab_frame, text=f"Habitación {hab.numero}").pack(padx=5, pady=2)
+            ttk.Label(hab_frame, text=estado, foreground=color, font=('Arial', 10, 'bold')).pack(padx=5, pady=2)
+
+        # Marco para la selección e ingreso
+        frame_ingreso = ttk.LabelFrame(self, text="Ingreso de Huésped")
+        frame_ingreso.pack(padx=10, pady=10, fill="x")
+        
+        # Etiquetas y campos de entrada (Usando GridBagLayout-like con Grid)
+        campos = ["Habitación (1-10):", "Nombre:", "Fecha Ingreso (YYYY-MM-DD):"]
+        self.entradas = {}
+        for i, texto in enumerate(campos):
+            ttk.Label(frame_ingreso, text=texto).grid(row=i, column=0, padx=5, pady=5, sticky="w")
+            
+            entrada = ttk.Entry(frame_ingreso)
+            entrada.grid(row=i, column=1, padx=5, pady=5, sticky="ew")
+            self.entradas[texto] = entrada
+            
+        ttk.Button(frame_ingreso, text="Registrar Ingreso", command=self.registrar_ingreso).grid(row=len(campos), column=0, columnspan=2, pady=10)
+        
+    def registrar_ingreso(self):
+        """Valida y registra el ingreso del huésped en la habitación seleccionada."""
+        try:
+            num_hab = int(self.entradas["Habitación (1-10):"].get())
+            nombre = self.entradas["Nombre:"].get().strip()
+            fecha_str = self.entradas["Fecha Ingreso (YYYY-MM-DD):"].get().strip()
+            
+            if not (1 <= num_hab <= 10):
+                messagebox.showerror("Error", "El número de habitación debe ser entre 1 y 10.")
+                return
+            if not nombre:
+                messagebox.showerror("Error", "El nombre del huésped es obligatorio.")
+                return
+
+            fecha_ingreso = datetime.date.fromisoformat(fecha_str)
+
+        except ValueError:
+            messagebox.showerror("Error de Formato", "Asegúrese de que el número de habitación y la fecha (YYYY-MM-DD) sean correctos.")
+            return
+
+        habitacion = self.hotel.get_habitacion(num_hab)
+
+        if not habitacion.disponible:
+            messagebox.showerror("Habitación Ocupada", f"La Habitación {num_hab} ya está ocupada.")
+        elif habitacion.ocupar(nombre, fecha_ingreso):
+            messagebox.showinfo("Ingreso Exitoso", f"Huésped {nombre} registrado en Habitación {num_hab}.")
+            self.destroy() # Cierra la ventana tras el éxito
+            self.master.destroy() # Esto normalmente no se hace, pero para refrescar la ventana principal simple, se podría relanzar.
+            # En una aplicación real, se refrescaría la vista principal.
+
+class VentanaSalidaHuesped(tk.Toplevel):
+    def __init__(self, master, hotel):
+        super().__init__(master)
+        self.title("Salida de Huéspedes")
+        self.hotel = hotel
+        self.transient(master)
+        self.grab_set()
+        
+        # Uso de Grid para una disposición de tipo formulario
+        self.columnconfigure(1, weight=1)
+
+        ttk.Label(self, text="Número de Habitación (1-10):").grid(row=0, column=0, padx=10, pady=10, sticky="w")
+        self.entrada_numero = ttk.Entry(self)
+        self.entrada_numero.grid(row=0, column=1, padx=10, pady=10, sticky="ew")
+
+        ttk.Button(self, text="Buscar Habitación", command=self.mostrar_salida).grid(row=1, column=0, columnspan=2, pady=10)
+
+    def mostrar_salida(self):
+        """Muestra los datos de salida para la habitación especificada."""
+        try:
+            num_hab = int(self.entrada_numero.get())
+            if not (1 <= num_hab <= 10):
+                 raise ValueError
+        except ValueError:
+            messagebox.showerror("Error", "Número de habitación inválido.")
+            return
+
+        hab = self.hotel.get_habitacion(num_hab)
+        
+        if hab.disponible:
+            messagebox.showerror("Error", f"La Habitación {num_hab} no está ocupada.")
+            return
+
+        # Destruir widgets anteriores si los hay
+        for widget in self.winfo_children():
+            if widget.grid_info().get('row') > 1: # Limpiar todo después de la búsqueda
+                widget.destroy()
+
+        # Mostrar datos del huésped
+        ttk.Label(self, text=f"Huésped: {hab.huesped['nombre']}").grid(row=2, column=0, columnspan=2, padx=10, pady=5, sticky="w")
+        ttk.Label(self, text=f"Fecha Ingreso: {hab.huesped['fecha_ingreso']}").grid(row=3, column=0, columnspan=2, padx=10, pady=5, sticky="w")
+
+        # Campo de fecha de salida
+        ttk.Label(self, text="Fecha Salida (YYYY-MM-DD):").grid(row=4, column=0, padx=10, pady=5, sticky="w")
+        self.entrada_salida = ttk.Entry(self)
+        self.entrada_salida.grid(row=4, column=1, padx=10, pady=5, sticky="ew")
+
+        # Botón de cálculo y registro
+        ttk.Button(self, 
+                   text="Registrar Salida y Calcular Total", 
+                   command=lambda: self.registrar_salida(hab)).grid(row=5, column=0, columnspan=2, pady=10)
+
+    def registrar_salida(self, habitacion):
+        """Procesa la salida, calcula el pago y libera la habitación."""
+        try:
+            fecha_str = self.entrada_salida.get().strip()
+            fecha_salida = datetime.date.fromisoformat(fecha_str)
+        except ValueError:
+            messagebox.showerror("Error de Formato", "Asegúrese de que la fecha (YYYY-MM-DD) sea correcta.")
+            return
+
+        dias, total = habitacion.liberar(fecha_salida)
+
+        if total > 0:
+            messagebox.showinfo("Salida Registrada", 
+                                f"Habitación {habitacion.numero} liberada.\n"
+                                f"Días de Alojamiento: {dias}\n"
+                                f"Total a Pagar: ${total:,.0f}")
+            self.destroy() # Cierra la ventana
+            
+# --- 3. Ejecución ---
+
+if __name__ == "__main__":
+    hotel_instance = Hotel()
+    
+    # Pre-ocupar una habitación para la demostración
+    hab_demo = hotel_instance.get_habitacion(3)
+    hab_demo.ocupar("Juan Pérez", datetime.date(2025, 11, 1))
+
+    app = AppHotel(hotel_instance)
+    app.mainloop()
