@@ -1,0 +1,249 @@
+# nomina.py
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog, simpledialog
+from dataclasses import dataclass, field
+from typing import List
+
+@dataclass
+class Empleado:
+    nombre: str
+    apellidos: str
+    cargo: str            # Directivo / Estratégico / Operativo
+    genero: str           # Masculino / Femenino
+    salario_dia: float
+    dias_trabajados: int
+    otros_ingresos: float
+    pagos_salud: float
+    aporte_pensiones: float
+
+    def sueldo_mensual(self) -> float:
+        return (self.salario_dia * self.dias_trabajados) + \
+               self.otros_ingresos - self.pagos_salud - self.aporte_pensiones
+
+@dataclass
+class ListaEmpleados:
+    empleados: List[Empleado] = field(default_factory=list)
+
+    def agregar(self, e: Empleado):
+        self.empleados.append(e)
+
+    def obtener_matriz(self):
+        # devuelve lista de filas (nombre, apellidos, sueldo_str)
+        filas = []
+        for e in self.empleados:
+            filas.append((e.nombre, e.apellidos, f"{e.sueldo_mensual():.2f}"))
+        return filas
+
+    def total_nomina(self) -> float:
+        return sum(e.sueldo_mensual() for e in self.empleados)
+
+    def convertir_texto(self) -> str:
+        lines = []
+        for e in self.empleados:
+            lines.append(f"Nombre = {e.nombre}")
+            lines.append(f"Apellidos = {e.apellidos}")
+            lines.append(f"Cargo = {e.cargo}")
+            lines.append(f"Género = {e.genero}")
+            lines.append(f"Salario por día = ${e.salario_dia}")
+            lines.append(f"Días trabajados = {e.dias_trabajados}")
+            lines.append(f"Otros ingresos = ${e.otros_ingresos}")
+            lines.append(f"Pagos salud = ${e.pagos_salud}")
+            lines.append(f"Aportes pensiones = ${e.aporte_pensiones}")
+            lines.append(f"Sueldo mensual = ${e.sueldo_mensual():.2f}")
+            lines.append("---------")
+        lines.append(f"Total nómina = ${self.total_nomina():.2f}")
+        return "\n".join(lines)
+
+
+class VentanaAgregarEmpleado(tk.Toplevel):
+    def __init__(self, master, lista: ListaEmpleados):
+        super().__init__(master)
+        self.title("Agregar Empleado")
+        self.resizable(False, False)
+        self.lista = lista
+        self.setup_widgets()
+        # Modal
+        self.transient(master)
+        self.grab_set()
+        self.wait_window(self)
+
+    def setup_widgets(self):
+        pad = {'padx': 6, 'pady': 4}
+        # Labels + Entries
+        row = 0
+        ttk.Label(self, text="Nombre:").grid(row=row, column=0, sticky="w", **pad)
+        self.entry_nombre = ttk.Entry(self)
+        self.entry_nombre.grid(row=row, column=1, **pad)
+
+        row += 1
+        ttk.Label(self, text="Apellidos:").grid(row=row, column=0, sticky="w", **pad)
+        self.entry_apellidos = ttk.Entry(self)
+        self.entry_apellidos.grid(row=row, column=1, **pad)
+
+        row += 1
+        ttk.Label(self, text="Cargo:").grid(row=row, column=0, sticky="w", **pad)
+        self.combo_cargo = ttk.Combobox(self, values=["Directivo", "Estratégico", "Operativo"], state="readonly")
+        self.combo_cargo.current(2)  # Operativo por defecto
+        self.combo_cargo.grid(row=row, column=1, **pad)
+
+        row += 1
+        ttk.Label(self, text="Género:").grid(row=row, column=0, sticky="w", **pad)
+        self.genero_var = tk.StringVar(value="Masculino")
+        fr = ttk.Frame(self)
+        ttk.Radiobutton(fr, text="Masculino", variable=self.genero_var, value="Masculino").pack(side="left")
+        ttk.Radiobutton(fr, text="Femenino", variable=self.genero_var, value="Femenino").pack(side="left")
+        fr.grid(row=row, column=1, **pad)
+
+        row += 1
+        ttk.Label(self, text="Salario por día:").grid(row=row, column=0, sticky="w", **pad)
+        self.entry_salario = ttk.Entry(self)
+        self.entry_salario.grid(row=row, column=1, **pad)
+
+        row += 1
+        ttk.Label(self, text="Días trabajados (1-31):").grid(row=row, column=0, sticky="w", **pad)
+        self.spin_dias = ttk.Spinbox(self, from_=1, to=31, width=5)
+        self.spin_dias.set(30)
+        self.spin_dias.grid(row=row, column=1, sticky="w", **pad)
+
+        row += 1
+        ttk.Label(self, text="Otros ingresos:").grid(row=row, column=0, sticky="w", **pad)
+        self.entry_otros = ttk.Entry(self)
+        self.entry_otros.grid(row=row, column=1, **pad)
+
+        row += 1
+        ttk.Label(self, text="Pagos por salud:").grid(row=row, column=0, sticky="w", **pad)
+        self.entry_salud = ttk.Entry(self)
+        self.entry_salud.grid(row=row, column=1, **pad)
+
+        row += 1
+        ttk.Label(self, text="Aportes pensiones:").grid(row=row, column=0, sticky="w", **pad)
+        self.entry_pensiones = ttk.Entry(self)
+        self.entry_pensiones.grid(row=row, column=1, **pad)
+
+        # Botones
+        row += 1
+        btn_frame = ttk.Frame(self)
+        btn_frame.grid(row=row, column=0, columnspan=2, pady=8)
+        ttk.Button(btn_frame, text="Agregar", command=self.on_agregar).pack(side="left", padx=6)
+        ttk.Button(btn_frame, text="Cancelar", command=self.destroy).pack(side="left", padx=6)
+
+    def on_agregar(self):
+        try:
+            nombre = self.entry_nombre.get().strip()
+            apellidos = self.entry_apellidos.get().strip()
+            cargo = self.combo_cargo.get()
+            genero = self.genero_var.get()
+            salario = float(self.entry_salario.get().strip() or 0)
+            dias = int(self.spin_dias.get())
+            otros = float(self.entry_otros.get().strip() or 0)
+            salud = float(self.entry_salud.get().strip() or 0)
+            pensiones = float(self.entry_pensiones.get().strip() or 0)
+
+            if not nombre or not apellidos:
+                raise ValueError("Nombre y apellidos obligatorios.")
+
+            e = Empleado(
+                nombre=nombre,
+                apellidos=apellidos,
+                cargo=cargo,
+                genero=genero,
+                salario_dia=salario,
+                dias_trabajados=dias,
+                otros_ingresos=otros,
+                pagos_salud=salud,
+                aporte_pensiones=pensiones
+            )
+            self.lista.agregar(e)
+            messagebox.showinfo("Mensaje", "El empleado ha sido agregado.")
+            self.destroy()
+
+        except ValueError as ex:
+            messagebox.showerror("Error", f"Campo nulo o error en formato de número.\n{ex}")
+
+
+class VentanaNomina(tk.Toplevel):
+    def __init__(self, master, lista: ListaEmpleados):
+        super().__init__(master)
+        self.title("Nómina de Empleados")
+        self.resizable(False, False)
+        self.lista = lista
+        self.setup_widgets()
+
+    def setup_widgets(self):
+        pad = {'padx': 8, 'pady': 6}
+        ttk.Label(self, text="Lista de empleados:").grid(row=0, column=0, sticky="w", **pad)
+
+        columns = ("nombre", "apellidos", "sueldo")
+        self.tree = ttk.Treeview(self, columns=columns, show="headings", height=8)
+        self.tree.heading("nombre", text="NOMBRE")
+        self.tree.heading("apellidos", text="APELLIDOS")
+        self.tree.heading("sueldo", text="SUELDO")
+        self.tree.column("nombre", width=120)
+        self.tree.column("apellidos", width=120)
+        self.tree.column("sueldo", width=80, anchor="e")
+        self.tree.grid(row=1, column=0, padx=8, pady=(0,6))
+
+        # llenar tabla
+        for row in self.lista.obtener_matriz():
+            self.tree.insert("", "end", values=row)
+
+        # total
+        total = self.lista.total_nomina()
+        ttk.Label(self, text=f"Total nómina mensual = $ {total:.2f}").grid(row=2, column=0, sticky="w", **pad)
+
+
+class VentanaPrincipal(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Nómina")
+        self.geometry("320x140")
+        self.resizable(False, False)
+        self.lista = ListaEmpleados()
+        self.setup_menu()
+        self.setup_ui()
+
+    def setup_menu(self):
+        menubar = tk.Menu(self)
+        menu = tk.Menu(menubar, tearoff=0)
+        menu.add_command(label="Agregar empleado", command=self.abrir_agregar)
+        menu.add_command(label="Calcular nómina", command=self.abrir_nomina)
+        menu.add_separator()
+        menu.add_command(label="Guardar archivo", command=self.guardar_archivo)
+        menubar.add_cascade(label="Menú", menu=menu)
+        self.config(menu=menubar)
+
+    def setup_ui(self):
+        pad = {'padx': 8, 'pady': 8}
+        ttk.Label(self, text="Programa de Nómina").pack(pady=10)
+        frm = ttk.Frame(self)
+        frm.pack()
+        ttk.Button(frm, text="Agregar empleado", command=self.abrir_agregar).pack(side="left", padx=6)
+        ttk.Button(frm, text="Ver nómina", command=self.abrir_nomina).pack(side="left", padx=6)
+        ttk.Button(frm, text="Guardar archivo", command=self.guardar_archivo).pack(side="left", padx=6)
+
+    def abrir_agregar(self):
+        VentanaAgregarEmpleado(self, self.lista)
+
+    def abrir_nomina(self):
+        VentanaNomina(self, self.lista)
+
+    def guardar_archivo(self):
+        if not self.lista.empleados:
+            messagebox.showwarning("Atención", "No hay empleados para guardar.")
+            return
+        carpeta = filedialog.askdirectory(title="Seleccionar carpeta para guardar Nómina.txt")
+        if not carpeta:
+            return
+        ruta = f"{carpeta}/Nómina.txt"
+        try:
+            contenido = self.lista.convertir_texto()
+            with open(ruta, "w", encoding="utf-8") as f:
+                f.write(contenido)
+            messagebox.showinfo("Mensaje", f"El archivo de la nómina Nómina.txt se ha creado en:\n{carpeta}")
+        except Exception as e:
+            messagebox.showerror("Error", f"Ocurrió un error al guardar:\n{e}")
+
+
+if __name__ == "__main__":
+    app = VentanaPrincipal()
+    app.mainloop()
